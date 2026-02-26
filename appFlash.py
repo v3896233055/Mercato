@@ -74,21 +74,29 @@ else:
                 genai.types.Part.from_bytes(data=f2.getvalue(), mime_type="image/jpeg")
             ]
 
-            try:
+try:
+                # Chiamata a Gemini
                 response = client.models.generate_content(model="gemini-2.0-flash", contents=contenuti)
-                risultato = json.loads(response.text.strip().replace('```json', '').replace('```', ''))
+                testo_risposta = response.text.strip()
                 
-                # Salvataggio
-                st.session_state.storico.append({
-                    "frase": risultato.get("frase", "Pesata"),
-                    "audio": audio_p['bytes'],
-                    "foto": [f1.getvalue(), f2.getvalue()],
-                    "json": risultato
-                })
-                st.success("Analisi completata!")
+                # PULIZIA DEL TESTO (Rimuove ```json e altre scritte)
+                if "{" in testo_risposta:
+                    testo_pulito = testo_risposta[testo_risposta.find("{"):testo_risposta.rfind("}")+1]
+                    risultato = json.loads(testo_pulito)
+                    
+                    # Salvataggio nello storico
+                    st.session_state.storico.append({
+                        "frase": risultato.get("frase", "Pesata"),
+                        "audio": audio_p['bytes'],
+                        "foto": [f1.getvalue(), f2.getvalue()],
+                        "json": risultato
+                    })
+                    st.success("Analisi completata!")
+                else:
+                    st.error(f"Gemini non ha restituito un formato valido. Risposta: {testo_risposta}")
+
             except Exception as e:
                 st.error(f"Errore durante l'analisi: {e}")
-
 # --- 3. STORICO ---
 if st.session_state.storico:
     st.divider()
@@ -102,3 +110,4 @@ if st.session_state.storico:
             with c_foto:
                 st.image(item['foto'][0], caption="Marca", width=250)
                 st.image(item['foto'][1], caption="Contenuto", width=250)
+
